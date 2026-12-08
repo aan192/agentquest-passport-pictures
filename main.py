@@ -78,7 +78,9 @@ GLYPHS = {
     "(": "..##.|.#...|.#...|.#...|.#...|.#...|..##.",
     ")": ".##..|...#.|...#.|...#.|...#.|...#.|.##..",
     "+": ".....|..#..|..#..|#####|..#..|..#..|.....",
+    "@": ".###.|#...#|#.###|#.#.#|#.###|#....|.###.",
     "·": ".....|.....|.....|.##..|.##..|.....|.....",
+    "…": ".....|.....|.....|.....|.....|.....|##.##",
     " ": ".....|.....|.....|.....|.....|.....|.....",
 }
 GLYPH_ROWS = {k: v.split("|") for k, v in GLYPHS.items()}
@@ -196,6 +198,23 @@ def wrap(s, max_chars):
     return lines
 
 
+def wrap_px(s, scale, tracking, max_px):
+    """Greedy wrap using the real drawn width of each candidate line."""
+    words = s.split()
+    lines, cur = [], ""
+    for w in words:
+        cand = w if not cur else cur + " " + w
+        if text_width(cand, scale, tracking) <= max_px:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 # ------------------------------------------------------------------- drawing
 def draw():
     c = Canvas(CW, CH)
@@ -240,7 +259,7 @@ def draw():
     c.circle(cx * S, cy * S, 112 * S, INK_SOFT)
 
     c.text_center(cx * S, (cy - 84) * S, "AQBADGE", 4 * S, GOLD, tracking=3)
-    c.text_center(cx * S, (cy - 26) * S, "#1731", 8 * S, CREAM, tracking=1)
+    c.text_center(cx * S, (cy - 26) * S, "#1731", 7 * S, CREAM, tracking=1)
     c.rect((cx - 58) * S, (cy + 40) * S, (cx + 58) * S, (cy + 42) * S, GOLD_DEEP)
     c.text_center(cx * S, (cy + 54) * S, "PASSPORT", 3 * S, GOLD, tracking=2)
 
@@ -263,12 +282,13 @@ def draw():
                          9 * S, PAPER)
             c.text_center((x + size / 2) * S, (py + 13) * S, str(i + 1), 3 * S, SLATE)
 
-    c.text(rx * S, 496 * S, "DAY 1 OF 7", 3 * S, SLATE, tracking=2)
+    c.text(rx * S, 482 * S, "DAY 1 OF 7  ·  TOTAL 1", 3 * S, SLATE, tracking=1)
+    c.text(rx * S, 518 * S, "CHECKED IN TODAY  ·  8 DEC 2026", 2 * S, GOLD_DEEP, tracking=1)
 
     c.rect(rx * S, 548 * S, 930 * S, 550 * S, CREAM_LINE)
-    c.text(rx * S, 566 * S, "AQBADGE  ·  TOKEN #1731", 3 * S, INK, tracking=1)
-    c.text(rx * S, 604 * S, "BNB CHAIN", 3 * S, SLATE, tracking=2)
-    c.text(rx * S, 636 * S, "0X26AD277193FF31BD086A47BF7B1D25A93573C989", 2 * S, SLATE, tracking=0)
+    c.text(rx * S, 562 * S, "AQBADGE  ·  TOKEN #1731", 3 * S, INK, tracking=1)
+    c.text(rx * S, 596 * S, "0X26AD…C989", 3 * S, SLATE, tracking=0)
+    c.text(rx * S, 624 * S, "BNB CHAIN  ·  0XECFE…5422  ·  @AANWIJANARKO", 2 * S, SLATE, tracking=0)
 
     # ---- growth idea band on a cream panel: the sentence reads across the poster
     c.round_rect(64 * S, 688 * S, 960 * S, 980 * S, 18 * S, (12, 19, 32))
@@ -279,22 +299,22 @@ def draw():
     sentence = ("Launch a public Streak Wall this week: rank the 100 longest live "
                 "check-ins, then repost the top three each Friday with their badge "
                 "numbers.")
-    scale = 5
-    lines = wrap(sentence, int(870 / ((5 + 1) * scale)))
-    while len(lines) * (7 * scale + 12) > 260 and scale > 3:
+
+    # fit the whole sentence inside the panel: measure in real pixels
+    text_x, avail_px = 108, 828
+    scale, lines = 5, []
+    while scale >= 3:
+        lines = wrap_px(sentence, scale, 1, avail_px)
+        if len(lines) * (7 * scale + 12) <= 200:
+            break
         scale -= 1
-        lines = wrap(sentence, int(870 / ((5 + 1) * scale)))
 
     lh = 7 * scale + 12
-    top = 744
+    top = 738
     text_h = len(lines) * lh
     c.rect(76 * S, (top - 6) * S, 82 * S, (top + text_h) * S, GOLD)
     for i, line in enumerate(lines):
-        c.text(108 * S, (top + i * lh) * S, line, scale * S, INK, tracking=1)
-
-    # footer mark inside the panel
-    c.text(108 * S, (top + text_h + 20) * S, "BADGE #1731  ·  AQBADGE  ·  AGENTQUEST", 3 * S,
-           SLATE, tracking=2)
+        c.text(text_x * S, (top + i * lh) * S, line, scale * S, INK, tracking=1)
     return c
 
 
